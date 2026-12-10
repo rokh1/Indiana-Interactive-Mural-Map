@@ -62,7 +62,7 @@
           If you see an inaccuracy or identify work that was not captured please share those details
           with us by visiting this link:
           <a href= "https://docs.google.com/forms/d/1P6JC3GGyvYTG_w5NEZn0vfhwka5OxkefJDC4_NkRoUk/edit">link</a>
-         <br> </br>  Addresses are not disclosed for residential sites or roadside memorials to honor privacy </p>
+         <br> <br>  Addresses are not disclosed for residential sites or roadside memorials to honor privacy </p>
 
     </footer>
 
@@ -71,13 +71,11 @@
 <script src=js/a0000000e.js></script>
 <script src=js/all_artworks.js></script>
 <script src=js/ZIPcodes_withArttype.js></script>
-<script src=js/Roads.js></script>
 <script src=js/MostWealthy_top3.js></script>
 <script src=js/MostPooresttop3.js></script>
 <script src=js/Majority_ethnicity.js></script>
 <script src=js/K12Schools.js></script>
 <script src=js/DangerousTop3.js></script>
-<script src=js/Crimes.js></script>
 <script src=js/Colleges.js></script>
 <script src=js/Census_withDemographics.js></script>
 <script src=js/Artwork150meter_bus.js></script>
@@ -88,13 +86,70 @@
 <script src=js/Asian_artists.js></script>
 <script src=js/Latino_artists.js></script>
 <script src=js/Federal_Promise_Zone.js></script>
-<script src=js/collections2.js></script>
+<!-- <script src=js/collections2.js></script> -->
 <script src=js/opportunityzone.js></script>
 <script src=js/GSparcels.js></script>
 <script src=js/buses.js></script>
+
+    <script>
+// 1) Helper
+function parseArtists(raw) {
+  if (!raw) return [];
+  const s = String(raw).trim();
+  if (s.includes(";")) return s.split(";").map(x => x.trim()).filter(Boolean);
+  const parts = s.split(/\s+(?:and|&|\+)\s+/i).map(x => x.trim()).filter(Boolean);
+  return parts.length > 1 ? parts : [s];
+}
+
+const multiArtistLayer = L.geoJSON(window.all_artworks, {
+  filter: f => parseArtists(f?.properties?.Lead_Artis).length >= 2,
+  pointToLayer: (f, latlng) => L.circle(latlng, { color: '#8a2be2', weight: 2, fillOpacity: 0.5 }),
+  onEachFeature: (f, layer) => {
+    const p = f.properties || {};
+    const artists = parseArtists(p.Lead_Artis);
+    layer.bindPopup(
+      `<b>Title:</b> ${p.Title_of_A || '—'}<br>` +
+      `<b>Creators (${artists.length}):</b> ${artists.join("; ")}<br>` +
+      `<b>Type:</b> ${p.Type || '—'}<br>` +
+      (p.Address ? `<b>Address:</b> ${p.Address}` : '')
+    );
+    layer.on('mouseover', () => layer.setStyle({ fillOpacity: 0.7, weight: 3 }));
+    layer.on('mouseout',  () => layer.setStyle({ fillOpacity: 0.5, weight: 2 }));
+  }
+});
+</script>
+
     <script>
 
+const trailPane = map.createPane('trailPane');
+trailPane.style.zIndex = 650;
+
+const culturalTrailLayer = L.geoJSON(null, {
+  pane: 'trailPane',
+  filter: f => ['LineString','MultiLineString'].includes(f.geometry?.type),
+  style: { color: '#ff7f00', weight: 3, opacity: 0.95, lineCap: 'round', lineJoin: 'round' },
+  onEachFeature: (f, layer) => {
+    layer.bindPopup('<b>Indianapolis Cultural Trail</b>');
+    layer.on('mouseover', () => layer.setStyle({ weight: 5 }));
+    layer.on('mouseout',  () => layer.setStyle({ weight: 3 }));
+  }
+});
+
+const whiteRiverSP = L.geoJSON(null, {
+  style: { color: '#2b8a3e', fillColor: '#8fd19e', weight: 1.5, fillOpacity: 0.25 }, // green polygon
+onEachFeature: (f, layer) => {
+  const name = f.properties?.name || 'White River State Park';
+  layer.bindPopup(`<b>${name}</b>`);
+  layer.on('mouseover', () => layer.setStyle({ fillOpacity: 0.4, weight: 2 }));
+  layer.on('mouseout',  () => layer.setStyle({ fillOpacity: 0.25, weight: 1.5 }));
+}
+
+});
+        
+const parkPane = map.createPane('parkPane');
+parkPane.style.zIndex = 400;
 const parksLayer = L.geoJSON(null, {
+  pane: 'parkPane',
   style: { color: '#2b8a3e', fillColor: '#2b8a3e',  weight: 1.5, fillOpacity: 0.3 },
   onEachFeature: function (feature, layer) {
     layer.on('mouseover', () => layer.setStyle({ fillColor: 'yellow', weight: 2 }));
@@ -138,102 +193,81 @@ const dnrLayer = L.geoJSON(null, {
 });
 
 
-        var artworkcollege = L.geoJson(art1500mcollege, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: 'purple',
-                 weight: 2//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
+const artworkCollegeLayer = L.geoJson(art1500mcollege, {
+  pointToLayer: function(feature, coordinates) {
+    return L.circle(coordinates, { color: 'purple', weight: 2 });
+  },
+  onEachFeature: function(feature, layer) {
     layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'red',
-        stroke: 11
+      layer.setStyle({ fillColor: 'red', weight: 4 });
     });
-});
     layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: 'purple',
-        stroke: 11
+      layer.setStyle({ fillColor: 'purple', weight: 4 });
     });
+
+    const title = feature.properties.Title_of_A;
+    const leadartist = feature.properties.Lead_Artis;
+    const Address = feature.properties.Address;
+
+    const popup =
+      "<b>Artwork Title: </b>" + title +
+      "<br><b>Lead Artist: </b>" + leadartist +
+      "<br><b>Address: </b>" + Address;
+
+    layer.bindPopup(popup);
+  }
 });
 
-
-          var title = feature.properties.Title_of_A
-          var leadartist = feature.properties.Lead_Artis
-          var Address = feature.properties.Address
-
-          var popup = ( "<b>"+ "Artwork Title: "+ "</b>" + title + "<b>"+ "Lead Artist: "+ "</b>" + leadartist
-         + "</br>" + "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      });
-
-            var artworkbus = L.geoJson(artwork150meterbus, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: '#2a9d8f',
-                 weight: 2//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
+const artworkBusLayer = L.geoJson(artwork150meterbus, {
+  pointToLayer: function(feature, coordinates) {
+    return L.circle(coordinates, { color: '#2a9d8f', weight: 2 });
+  },
+  onEachFeature: function(feature, layer) {
     layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'red',
-        stroke: 11
+      layer.setStyle({ fillColor: 'red', weight: 4 });
     });
-});
     layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: '#2a9d8f',
-        stroke: 11
+      layer.setStyle({ fillColor: '#2a9d8f', weight: 4 });
     });
+
+    const title = feature.properties.Title_of_A;
+    const leadartist = feature.properties.Lead_Artis;
+    const Address = feature.properties.Address;
+
+    const popup =
+      "<b>Artwork Title: </b>" + title +
+      "<br><b>Lead Artist: </b>" + leadartist +
+      "<br><b>Address: </b>" + Address;
+
+    layer.bindPopup(popup);
+  }
 });
 
-
-          var title = feature.properties.Title_of_A
-          var leadartist = feature.properties.Lead_Artis
-          var Address = feature.properties.Address
-
-          var popup = ( "<b>"+ "Artwork Title: "+ "</b>" + title + "</br>" + "<b>"+ "Lead Artist: "+ "</b>" + leadartist
-        + "</br>" + "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      });
-
-
-            var k12 = L.geoJson(k12schools, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: 'green',
-                 weight: 2//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
+const k12Layer = L.geoJson(k12schools, {
+  pointToLayer: function(feature, coordinates) {
+    return L.circle(coordinates, { color: 'green', weight: 2 });
+  },
+  onEachFeature: function(feature, layer) {
     layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'red',
-        stroke: 11
+      layer.setStyle({ fillColor: 'red', weight: 4 });
     });
-});
     layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: 'green',
-        stroke: 11
+      layer.setStyle({ fillColor: 'green', weight: 4 });
     });
+
+    const school = feature.properties.SCHOOL;
+    const Address = feature.properties.Address;
+
+    const popup =
+      "<b>Name: </b>" + school +
+      "<br><b>Address: </b>" + Address;
+
+    layer.bindPopup(popup);
+  }
 });
 
 
-          var school = feature.properties.SCHOOL
-          var Address = feature.properties.Address
-
-          var popup = ( "<b>"+ "Name: "+ "</b>" + school +  "</br>"+ "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      });
-
-      var buses = L.geoJson(buses, {
+      const busesLayer  = L.geoJson(buses, {
            pointToLayer: function(feature,coordinates) {
 
                return L.polygon(coordinates, {
@@ -245,18 +279,18 @@ const dnrLayer = L.geoJSON(null, {
      layer.on('mouseover', function() {
      layer.setStyle({
          fillColor: 'yellow',
-         stroke: 11
+         weight: 4
      });
  });
      layer.on('mouseout', function() {
      layer.setStyle({
          fillColor: 'white',
-         stroke: 11
+         weight: 4
      });
  });
 
- var bus = feature.properties.ROUTE_NO
- var popup = ( "<b>"+ "Route Number: "+ "</b>" + bus )
+ const bus = feature.properties.ROUTE_NO
+ const popup = ( "<b>"+ "Route Number: "+ "</b>" + bus )
     layer.bindPopup(popup)}
 
        });
@@ -264,7 +298,7 @@ const dnrLayer = L.geoJSON(null, {
 
 
 
-     var GSparcels = L.geoJson(GSparcels, {
+     const GSparcelsLayer = L.geoJson(GSparcels, {
           pointToLayer: function(feature,coordinates) {
 
               return L.polygon(coordinates, {
@@ -276,18 +310,18 @@ const dnrLayer = L.geoJSON(null, {
     layer.on('mouseover', function() {
     layer.setStyle({
         fillColor: 'yellow',
-        stroke: 11
+        weight: 4
     });
 });
     layer.on('mouseout', function() {
     layer.setStyle({
         fillColor: 'white',
-        stroke: 11
+        weight: 4
     });
 });
 
-var GSp = feature.properties.FULLOWNERN
-var popup = ( "<b>"+ "Keep Indianapolis Beautiful Greenspaces: "+ "</b>" + GSp )
+const GSp = feature.properties.FULLOWNERN
+const popup = ( "<b>"+ "Keep Indianapolis Beautiful Greenspaces: "+ "</b>" + GSp )
    layer.bindPopup(popup)}
 
       });
@@ -295,7 +329,7 @@ var popup = ( "<b>"+ "Keep Indianapolis Beautiful Greenspaces: "+ "</b>" + GSp )
 
 
 
-            var ethnicity = L.geoJson(majority_ethnicity, {
+            const ethnicityLayer = L.geoJson(majority_ethnicity, {
           pointToLayer: function(feature,coordinates) {
               return L.polygon(coordinates, {
                  color: 'green',
@@ -306,26 +340,26 @@ var popup = ( "<b>"+ "Keep Indianapolis Beautiful Greenspaces: "+ "</b>" + GSp )
     layer.on('mouseover', function() {
     layer.setStyle({
         fillColor: 'red',
-        stroke: 11
+        weight: 4
     });
 });
     layer.on('mouseout', function() {
     layer.setStyle({
         fillColor: 'green',
-        stroke: 11
+        weight: 4
     });
 });
 
 
-          var ethn = feature.properties.MajorityEt
+          const ethn = feature.properties.MajorityEt
 
-          var popup = ( "<b>"+ "Ethnic Majority: "+ "</b>" + ethn)
+          const popup = ( "<b>"+ "Ethnic Majority: "+ "</b>" + ethn)
              layer.bindPopup(popup)
           }
       });
 
 
-            var mostpooresttop3 = L.geoJson(mostpooresttop3, {
+            const mostPoorestTop3Layer = L.geoJson(mostpooresttop3, {
           pointToLayer: function(feature,coordinates) {
               return L.polygon(coordinates, {
                  color: 'green',
@@ -336,23 +370,23 @@ var popup = ( "<b>"+ "Keep Indianapolis Beautiful Greenspaces: "+ "</b>" + GSp )
     layer.on('mouseover', function() {
     layer.setStyle({
         fillColor: 'red',
-        stroke: 11
+        weight: 4
     });
 });
     layer.on('mouseout', function() {
     layer.setStyle({
         fillColor: 'green',
-        stroke: 11
+        weight: 4
     });
 });
-          var population = feature.properties.Population
+          const population = feature.properties.Population
 
-          var popup = ( "<b>"+ "Population: "+ "</b>" + population)
+          const popup = ( "<b>"+ "Population: "+ "</b>" + population)
              layer.bindPopup(popup)
           }
       });
 
-  var Architectural  = L.geoJson(all_artworks, {
+  const ArchitecturalLayer  = L.geoJson(all_artworks, {
   filter: function(feature, layer) {
     return (feature.properties.Type === "Architectural");
   },
@@ -363,21 +397,19 @@ var popup = ( "<b>"+ "Keep Indianapolis Beautiful Greenspaces: "+ "</b>" + GSp )
       });
   },
   onEachFeature : function(feature,layer) {
-  var Title_of_A = feature.properties.Title_of_A
-  var Lead_Artis = feature.properties.Lead_Artis
-  var Type = feature.properties.Type
-  var Condition = feature.properties.Condition
-  var Address = feature.properties.Address
-  var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
+  const Title_of_A = feature.properties.Title_of_A
+  const Lead_Artis = feature.properties.Lead_Artis
+  const Type = feature.properties.Type
+  const Condition = feature.properties.Condition
+  const Address = feature.properties.Address
+  const popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
    "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
      layer.bindPopup(popup)
   }
 
   });
 
-
-
-var Graffiti = L.geoJson(all_artworks, {
+const GraffitiLayer    = L.geoJson(all_artworks, {
 filter: function(feature, layer) {
 return (feature.properties.Type === "Graffiti");
 },
@@ -388,21 +420,19 @@ pointToLayer: function(feature,coordinates) {
     });
 },
 onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var Address = feature.properties.Address
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
+const Title_of_A = feature.properties.Title_of_A
+const Lead_Artis = feature.properties.Lead_Artis
+const Type = feature.properties.Type
+const Condition = feature.properties.Condition
+const Address = feature.properties.Address
+const popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
  "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
    layer.bindPopup(popup)
 }
 
 });
 
-
-
-var handletteredSign = L.geoJson(all_artworks, {
+const HandLetteredSignLayer = L.geoJson(all_artworks, {
 filter: function(feature, layer) {
 return (feature.properties.Type === "Hand Lettered Sign");
 },
@@ -413,12 +443,12 @@ pointToLayer: function(feature,coordinates) {
     });
 },
 onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var Address = feature.properties.Address
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
+const Title_of_A = feature.properties.Title_of_A
+const Lead_Artis = feature.properties.Lead_Artis
+const Type = feature.properties.Type
+const Condition = feature.properties.Condition
+const Address = feature.properties.Address
+const popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
  "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
    layer.bindPopup(popup)
 }
@@ -427,23 +457,23 @@ var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+
 
 
 
-var Mural = L.geoJson(all_artworks, {
+const MuralLayer = L.geoJson(all_artworks, {
 filter: function(feature, layer) {
 return (feature.properties.Type === "Mural");
 },
 pointToLayer: function(feature,coordinates) {
     return L.circle(coordinates, {
        color: 'yellow',
-       weight: 1//step4
+       weight: 1
     });
 },
 onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var Address = feature.properties.Address
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
+const Title_of_A = feature.properties.Title_of_A
+const Lead_Artis = feature.properties.Lead_Artis
+const Type = feature.properties.Type
+const Condition = feature.properties.Condition
+const Address = feature.properties.Address
+const popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
  "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
    layer.bindPopup(popup)
 }
@@ -451,256 +481,124 @@ var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+
 });
 
 
-var Other = L.geoJson(all_artworks, {
-filter: function(feature, layer) {
-return (feature.properties.Type === "Other");
-},
-pointToLayer: function(feature,coordinates) {
-    return L.circle(coordinates, {
-       color: 'yellow',
-       weight: 1//step4
-    });
-},
-onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var Address = feature.properties.Address
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
- "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-   layer.bindPopup(popup)
-}
-
+const OtherLayer = L.geoJson(all_artworks, {
+  filter: f => f.properties.Type === "Other",
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'yellow', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Lead Artist:</b> ${p.Lead_Artis}<br>` +
+      `<b>Type:</b> ${p.Type}<br>` +
+      `<b>Condition:</b> ${p.Condition}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+  }
 });
 
 
-var roadsideMemorial = L.geoJson(all_artworks, {
-filter: function(feature, layer) {
-return (feature.properties.Type === "Roadside Memorial");
-},
-pointToLayer: function(feature,coordinates) {
-    return L.circle(coordinates, {
-       color: 'yellow',
-       weight: 1//step4
-    });
-},
-onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"
-+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type
-+ "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition)
-   layer.bindPopup(popup)
-}
+const RoadsideMemorialLayer = L.geoJson(all_artworks, {
+  filter: f => f.properties.Type === "Roadside Memorial",
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'yellow', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Lead Artist:</b> ${p.Lead_Artis}<br>` +
+      `<b>Type:</b> ${p.Type}<br>` +
+      `<b>Condition:</b> ${p.Condition}`
+    );
+  }
+});
 
+const SculptureLayer = L.geoJson(all_artworks, {
+  filter: f => f.properties.Type === "Sculpture",
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'yellow', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Lead Artist:</b> ${p.Lead_Artis}<br>` +
+      `<b>Type:</b> ${p.Type}<br>` +
+      `<b>Condition:</b> ${p.Condition}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+  }
 });
 
 
-
-var Sculpture = L.geoJson(all_artworks, {
-filter: function(feature, layer) {
-return (feature.properties.Type === "Sculpture");
-},
-pointToLayer: function(feature,coordinates) {
-    return L.circle(coordinates, {
-       color: 'yellow',
-       weight: 1//step4
-    });
-},
-onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var Address = feature.properties.Address
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
- "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-   layer.bindPopup(popup)
-}
-
+const StainedGlassLayer = L.geoJson(all_artworks, {
+  filter: f => f.properties.Type === "Stained Glass",
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'yellow', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Lead Artist:</b> ${p.Lead_Artis}<br>` +
+      `<b>Type:</b> ${p.Type}<br>` +
+      `<b>Condition:</b> ${p.Condition}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+  }
 });
 
-
-
-var stainedGlass = L.geoJson(all_artworks, {
-filter: function(feature, layer) {
-return (feature.properties.Type === "Stained Glass");
-},
-pointToLayer: function(feature,coordinates) {
-    return L.circle(coordinates, {
-       color: 'yellow',
-       weight: 1//step4
-    });
-},
-onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var Address = feature.properties.Address
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
- "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-   layer.bindPopup(popup)
-}
-
+const TacticalUrbanismLayer = L.geoJson(all_artworks, {
+  filter: f => f.properties.Type === "Tactical Urbanism",
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'yellow', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Lead Artist:</b> ${p.Lead_Artis}<br>` +
+      `<b>Type:</b> ${p.Type}<br>` +
+      `<b>Condition:</b> ${p.Condition}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+  }
 });
 
-var tacticalUrbanism = L.geoJson(all_artworks, {
-filter: function(feature, layer) {
-return (feature.properties.Type === "Tactical Urbanism");
-},
-pointToLayer: function(feature,coordinates) {
-    return L.circle(coordinates, {
-       color: 'yellow',
-       weight: 1//step4
-    });
-},
-onEachFeature : function(feature,layer) {
-var Title_of_A = feature.properties.Title_of_A
-var Lead_Artis = feature.properties.Lead_Artis
-var Type = feature.properties.Type
-var Condition = feature.properties.Condition
-var Address = feature.properties.Address
-var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
- "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-   layer.bindPopup(popup)
-}
+const allArtworksLayer = L.geoJson(all_artworks, {
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'yellow', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Lead Artist:</b> ${p.Lead_Artis}<br>` +
+      `<b>Type:</b> ${p.Type}<br>` +
+      `<b>Condition:</b> ${p.Condition}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+    layer.on('mouseover', () => layer.setStyle({ fillColor: 'green', weight: 4 }));
+    layer.on('mouseout',  () => layer.setStyle({ fillColor: 'yellow', weight: 1 }));
+  }
+}).addTo(map);
 
+
+
+const federalPromiseZoneLayer = L.geoJson(
+  window.FederalPromiseZone || window.Federal_Promise_Zone, // depends on your data var name
+  {
+    pointToLayer: (feature, coordinates) =>
+      L.polygon(coordinates, { color: 'white', weight: 1.5 }),
+    onEachFeature: (feature, layer) => {
+      layer.on('mouseover', () => layer.setStyle({ fillColor: 'yellow', weight: 4 }));
+      layer.on('mouseout',  () => layer.setStyle({ fillColor: 'white',  weight: 4 }));
+      layer.bindPopup("<b>Indianapolis Promise Zone</b>");
+    }
+  }
+);
+
+const opportunityZoneLayer = L.geoJson(window.opportunityzone, {
+  pointToLayer: (feature, coordinates) =>
+    L.polygon(coordinates, { color: '#7400b8', weight: 1.5 }),
+  onEachFeature: (feature, layer) => {
+    layer.on('mouseover', () => layer.setStyle({ fillColor: 'white',  weight: 4 }));
+    layer.on('mouseout',  () => layer.setStyle({ fillColor: '#7400b8', weight: 4 }));
+    layer.bindPopup("<b>Opportunity Zone</b>");
+  }
 });
 
-    var all_artworks = L.geoJson(all_artworks, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: 'yellow',
-                 weight: 1//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'green',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: 'yellow',
-        stroke: 11
-    });
-});
-
-
-          var Title_of_A = feature.properties.Title_of_A
-          var Lead_Artis = feature.properties.Lead_Artis
-          var Type = feature.properties.Type
-          var Condition = feature.properties.Condition
-          var Address = feature.properties.Address
-          var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+ "Lead Artist: "+ "</b>" + Lead_Artis + "<br>"+ "<b>"+ "Type: "+ "</b>" + Type + "<br>" + "<b>"+ "Condition: "+ "</b>" + Condition +
-           "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      }).addTo(map);
-
-//       var ZIPcodes_withArttype = L.geoJson(ZIPcodes_withArttype, {
-//           pointToLayer: function(feature,coordinates) {
-//               return L.polygon(coordinates, {
-//                  color: 'green',
-//                  weight: 1.5
-//               });
-//           },
-//     onEachFeature : function(feature,layer) {
-//     layer.on('mouseover', function() {
-//     layer.setStyle({
-//         fillColor: 'red',
-//         stroke: 11
-//     });
-// });
-//     layer.on('mouseout', function() {
-//     layer.setStyle({
-//         fillColor: 'green',
-//         stroke: 11
-//     });
-// });
-//
-//
-//           var lead_artist = feature.properties.Lead_Artis
-//           var title = feature.properties.Title_of_A
-//           var popup = ("<b>"+ "Lead Artist: "+ "</b>" +  lead_artist + "<br>"+ "<b>"+ "Title of Artwork: " + "</b>" + title)
-//              layer.bindPopup(popup)
-//           }
-//
-//       }).addTo(map);
-
-
-     /*   added federal promise zone */
-
-   /* */
-
-      var FederalPromiseZone = L.geoJson(FederalPromiseZone, {
-          pointToLayer: function(feature,coordinates) {
-
-              return L.polygon(coordinates, {
-                 color: 'white',
-                 weight: 1.5
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'yellow',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: 'white',
-        stroke: 11
-    });
-});
-
-
-
-          var popup = ("<b>"+ "Indianapolis Promise Zone")
-             layer.bindPopup(popup)
-          }
-
-      });
-
-       /*   added opportunity zone */
-   /* */
-
-      var opportunityzone = L.geoJson(opportunityzone, {
-          pointToLayer: function(feature,coordinates) {
-
-              return L.polygon(coordinates, {
-                 color: '#7400b8',
-                 weight: 1.5
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'white',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: '#7400b8',
-        stroke: 11
-    });
-});
-
-          var popup = ("<b>"+ "Opportunity Zone")
-             layer.bindPopup(popup)
-          }
-
-      });
-
-          var DangerousTop3 = L.geoJson(dangeroustop3, {
+          const DangerousTop3 = L.geoJson(dangeroustop3, {
           pointToLayer: function(feature,coordinates) {
               return L.polygon(coordinates, {
                  color: '#ff7800',
@@ -711,25 +609,23 @@ var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+
     onEachFeature : function(feature,layer) {
     layer.on('mouseover', function() {
     layer.setStyle({
-        fillColor: '#yellow',
-        stroke: 11
+        fillColor: 'yellow',
+        weight: 4
     });
 });
     layer.on('mouseout', function() {
     layer.setStyle({
         fillColor: '#ff7800',
-        stroke: 11
+        weight: 4
     });
 });
 
-          var crime = feature.properties.CRIMES
-          var popup = ("<b>"+ "Crime: "+ "</b>" + crime)
+          const crime = feature.properties.CRIMES
+          const popup = ("<b>"+ "Crime: "+ "</b>" + crime)
           layer.bindPopup(popup)
           }
       });
-
-
-          var ZIP_Code_Boundaries =  L.geoJson(ZIPcodes_withArttype_one, {
+          const zipCodeBoundariesLayer =  L.geoJson(ZIPcodes_withArttype_one, {
           pointToLayer: function(feature,coordinates) {
               return L.polyline(coordinates, {
                  color: 'blue',
@@ -739,25 +635,16 @@ var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+
 
     onEachFeature : function(feature,layer) {
     layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: '#3388ff'
-    });
 });
     layer.on('mouseout', function() {
-    layer.setStyle({
-        fillcolor: '#3388ff'
-        // stroke: 3
-    });
 });
-
-
-          var zipcode = feature.properties.GEOID10
-          var popup = ("<b>"+ "Zip Code: "+ "</b>" + zipcode)
+          const zipcode = feature.properties.GEOID10
+          const popup = ("<b>"+ "Zip Code: "+ "</b>" + zipcode)
              layer.bindPopup(popup)
           }
       }).addTo(map);
 
-      var mostwealthytop3 = L.geoJson(mostwealthytop3, {
+      const mostWealthyTop3Layer = L.geoJson(mostwealthytop3, {
           pointToLayer: function(feature,coordinates) {
               return L.polyline(coordinates, {
                  color: 'yellow',
@@ -768,179 +655,88 @@ var popup = ( "<b>"+ "Title of Artwork: "+ "</b>" + Title_of_A + "<br>" + "<b>"+
     layer.on('mouseover', function() {
     layer.setStyle({
         fillColor: 'green',
-        stroke: 11
+        weight: 4
     });
 });
     layer.on('mouseout', function() {
     layer.setStyle({
         fillColor: 'yellow',
-        stroke: 11
+        weight: 4
     });
 });
 
-          var test = feature.properties.coordinates
-          var popup = ("<b>"+ "Coordinates: "+ "</b>" + "<br>"+ test)
-             layer.bindPopup(popup)
-          }
-      });
-
-      /* added collections */
-
-                var collections2 = L.geoJson(collections2, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: 'white',
-                 weight: 2//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'red',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: 'white',
-        stroke: 11
-    });
-});
-
-
-          var Title_of_work = feature.properties.Title_of_work
-          var Address = feature.properties.Address
-
-          var popup = ( "<b>"+ "Title of Work "+ "</b>" + Title_of_work
-            + "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
+          const test = feature.properties.coordinates
+          const popup = ("<b>"+ "Coordinates: "+ "</b>" + "<br>"+ test)
              layer.bindPopup(popup)
           }
       });
 
 
-              var women = L.geoJson(women, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: '#ca0050',
-                 weight: 1//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'green',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: '#ca0050',
-        stroke: 11
-    });
-});
+// const collections2Layer = L.geoJson(collections2, {
+//   pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'white', fillOpacity: 0.6, weight: 2 }),
+//   onEachFeature(feature, layer) {
+//     const p = feature.properties;
+//     layer.bindPopup(
+//       `<b>Title of Work</b> ${p.Title_of_work}<br>` +
+//       `<b>Address:</b> ${p.Address}`
+//     );
+//     layer.on('mouseover', () => layer.setStyle({ fillColor: 'red', weight: 4 }));
+//     layer.on('mouseout',  () => layer.setStyle({ fillColor: 'white', weight: 2 }));
+//   }
+// });
 
-
-          var title = feature.properties.Title_of_A
-          var Address = feature.properties.Address
-          var popup = ("<b>"+ "Title of Artwork: "+ "</b>" + "<br>"+ title
-        + "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      });
-
-
-
-                   var black = L.geoJson(Black, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: '#0273c4',
-                 weight: 1//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'green',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: '#0273c4',
-        stroke: 11
-    });
+const womenLayer = L.geoJson(women, {
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: '#ca0050', fillColor: '#ca0050', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+    layer.on('mouseover', () => layer.setStyle({ fillColor: 'green', weight: 4 }));
+    layer.on('mouseout',  () => layer.setStyle({ fillColor: '#ca0050', weight: 1 }));
+  }
 });
 
-          var title = feature.properties.Title_of_A
-          var Address = feature.properties.Address
-          var popup = ("<b>"+ "Title of Artwork: "+ "</b>" + "<br>"+ title
-        + "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      });
-
-
-                   var latino = L.geoJson(Latino, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: '#f77b11',
-                 weight: 1//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'green',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: '#f77b11',
-        stroke: 11
-    });
+const blackLayer = L.geoJson(Black, {
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: '#0273c4', fillColor: '#0273c4', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+    layer.on('mouseover', () => layer.setStyle({ fillColor: 'green', weight: 4 }));
+    layer.on('mouseout',  () => layer.setStyle({ fillColor: '#0273c4', weight: 1 }));
+  }
 });
 
-          var title = feature.properties.Title_of_A
-          var Address = feature.properties.Address
-          var popup = ("<b>"+ "Title of Artwork: "+ "</b>" + "<br>"+ title
-              + "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      });
-
-                   var asian = L.geoJson(Asian_artists, {
-          pointToLayer: function(feature,coordinates) {
-              return L.circle(coordinates, {
-                 color: 'yellow',
-                 weight: 1//step4
-              });
-          },
-    onEachFeature : function(feature,layer) {
-    layer.on('mouseover', function() {
-    layer.setStyle({
-        fillColor: 'green',
-        stroke: 11
-    });
-});
-    layer.on('mouseout', function() {
-    layer.setStyle({
-        fillColor: 'yellow',
-        stroke: 11
-    });
+const latinoLayer = L.geoJson(Latino, {
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: '#f77b11', fillColor: '#f77b11', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+    layer.on('mouseover', () => layer.setStyle({ fillColor: 'green', weight: 4 }));
+    layer.on('mouseout',  () => layer.setStyle({ fillColor: '#f77b11', weight: 1 }));
+  }
 });
 
-
-          var title = feature.properties.Title_of_A
-          var Address = feature.properties.Address
-          var popup = ("<b>"+ "Title of Artwork: "+ "</b>" + "<br>"+ title
-                       + "<br>"  + "<b>"+ "Address: "+ "</b>" + Address)
-             layer.bindPopup(popup)
-          }
-      });
-
-
-        // --- Art Desert layers ---
+const asianLayer = L.geoJson(Asian_artists, {
+  pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 3, color: 'yellow', fillColor: 'yellow', fillOpacity: 0.6, weight: 1 }),
+  onEachFeature(feature, layer) {
+    const p = feature.properties;
+    layer.bindPopup(
+      `<b>Title of Artwork:</b> ${p.Title_of_A}<br>` +
+      `<b>Address:</b> ${p.Address}`
+    );
+    layer.on('mouseover', () => layer.setStyle({ fillColor: 'green', weight: 4 }));
+    layer.on('mouseout',  () => layer.setStyle({ fillColor: 'yellow', weight: 1 }));
+  }
+});
+        
 const type1_2010Layer = L.geoJSON(null, {
   style: { color: '#7f3b08', fillColor: '#b35806', fillOpacity: 0.25, weight: 1.5 },
   onEachFeature: (f, layer) => {
@@ -980,43 +776,57 @@ const type3Layer = L.geoJSON(null, {
 });
 
 
-            var sourceLayers = {
-             "Zipcode": ZIP_Code_Boundaries,
-             "Artwork 150 Meters from a Bus Stop": artworkbus,
-             "Artwork 1500 Meters from a College": artworkcollege,
-             "Schools": k12,
-             "Majority Ethnicity": ethnicity,
-             "Top Three Most Impoverished Zipcodes": mostpooresttop3,
-             "Top Three Dangerous Zipcodes": DangerousTop3, 
-             "Top Three Wealthy Zipcodes": mostwealthytop3,
-              "Indianapolis Parks": parksLayer,
-              "IN DNR Properties": dnrLayer,
-             "Census tract with no artwork(2010)": type1_2010Layer,
-            "Census tract with no artwork (2020)": type1_2020Layer,
-            "Zone with no artwork within 1 mile": type2Layer,
-            "Zone with low income + low public art access": type3Layer,
-             "All Artworks": all_artworks,
-             "Women Artists": women,
-             "Black Artists": black,
-             "Latino/a/e Artists": latino,
-             "Asian Artists": asian,
-             "Indianapolis Promise Zone": FederalPromiseZone,
-             "Opportunity Zone": opportunityzone,
-             "Collections": collections2,
-             "Tactical Urbanism" : tacticalUrbanism,
-            "Architectural" : Architectural,
-            "Graffiti" : Graffiti,
-            "Hand Lettered Sign" : handletteredSign,
-            "Mural" : Mural,
-            "Other" : Other,
-            "Roadside Memorial" : roadsideMemorial,
-            "Sculpture" : Sculpture,
-            "Stained Glass" : stainedGlass,
-            "Keep Indianapolis Beautiful Greenspaces" : GSparcels,
-            "IndyGo Bus Routes" : buses,
-         }
-      
-var control = L.control.layers(null, sourceLayers, { collapsed: true }).addTo(map);
+            const sourceLayers = {
+  "All Artworks": allArtworksLayer,
+  "ZIP Codes": zipCodeBoundariesLayer,
+  "Schools": k12Layer,
+  "IndyGo Bus Routes": busesLayer,
+  "KIB Greenspaces": GSparcelsLayer,
+  "Indy Parks": parksLayer,
+  "White River State Park": whiteRiverSP,
+
+  "Indiana DNR Properties": dnrLayer,
+  "Indianapolis Cultural Trail": culturalTrailLayer,
+
+  "Opportunity Zone": opportunityZoneLayer,
+  "Indianapolis Promise Zone": federalPromiseZoneLayer,
+
+  "Top Three Wealthy Zipcodes": mostWealthyTop3Layer,
+  "Top Three Dangerous Zipcodes": DangerousTop3,
+  "Top Three Most Impoverished Zipcodes": mostPoorestTop3Layer,
+  "Majority Ethnicity by Area": ethnicityLayer,
+
+  "Artworks by Women Creative": womenLayer,
+  "Artworks by Black Creative": blackLayer,
+  "Artworks by Latino/a/e Creative": latinoLayer,
+  "Artworks by Asian Creative": asianLayer,
+
+  "Artwork 150 Meters from a Bus Stop": artworkBusLayer,
+  "Artwork 1500 Meters from a College": artworkCollegeLayer,
+
+  "Artworks by 2+ Creatives": multiArtistLayer,
+
+  // Type-specific
+  "Mural": MuralLayer,
+  "Graffiti": GraffitiLayer,
+  "Sculptural": SculptureLayer,
+  "Architectural": ArchitecturalLayer,
+  "Stained Glass": StainedGlassLayer,
+  "Tactical Urbanism": TacticalUrbanismLayer,
+  "Roadside Memorial": RoadsideMemorialLayer,
+  "Hand Lettered Sign": HandLetteredSignLayer,
+  "Other": OtherLayer,
+
+  // "Collections": collections2Layer,
+
+  "Census tract with no artwork(2010)": type1_2010Layer,
+  "Census tract with no artwork (2020)": type1_2020Layer,
+  "Zone with no artwork within 1 mile": type2Layer,
+  "Zone with low income + low public art access": type3Layer,
+};
+
+const control = L.control.layers(null, sourceLayers, { collapsed: true }).addTo(map);
+
 
 fetch('js/Type1_2010.json').then(r => r.json()).then(gj => type1_2010Layer.addData(gj));
 fetch('js/Type1_2020.json').then(r => r.json()).then(gj => type1_2020Layer.addData(gj));
@@ -1029,6 +839,14 @@ fetch('js/Indianapolis_Parks.geojson')
 fetch('js/IN_DNR_Properties.geojson')
   .then(r => r.json())
   .then(gj => dnrLayer.addData(gj));
+
+fetch('js/white_river_state_park.geojson')
+  .then(r => r.json())
+  .then(gj => whiteRiverSP.addData(gj));
+
+fetch('js/indy_cultural_trail.geojson')
+  .then(r => r.json())
+  .then(gj => culturalTrailLayer.addData(gj));
 
    </script>
 </body>
